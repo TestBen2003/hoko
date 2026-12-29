@@ -6,6 +6,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
+import java.util.concurrent.ConcurrentHashMap
 
 data class QuickEntry(
     val title: String,
@@ -28,7 +29,6 @@ data class QuickEntry(
 class QuickParser(private val now: LocalDateTime) {
     private val today = now.toLocalDate()
 
-    private val ic = RegexOption.IGNORE_CASE
     private val dayNames = "(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)"
     private val months = "(jan(?:uar)?|jän(?:ner)?|feb(?:ruar)?|märz?|mrz|apr(?:il)?|mai|juni?|juli?|aug(?:ust)?|sept?(?:ember)?|okt(?:ober)?|nov(?:ember)?|dez(?:ember)?)\\.?"
     private val b = "(?<![\\p{L}\\d])"
@@ -94,7 +94,7 @@ class QuickParser(private val now: LocalDateTime) {
 
     private fun clean(s: String): String = s.replace(Regex("\\s+"), " ")
         .replace(Regex("\\s+([,;.])"), "$1").trim(' ', ',', ';', '-', '–')
-        .replace(Regex("\\s+(am|um|ab|bis|von|vom|den|der)$", ic), "").trim()
+        .replace(rx("\\s+(am|um|ab|bis|von|vom|den|der)$"), "").trim()
 
     /** Sucht das Muster; wenn [use] es annimmt, verschwindet es aus dem Titel. */
     private fun take(regex: Regex, use: (List<String>) -> Boolean): Boolean {
@@ -107,7 +107,7 @@ class QuickParser(private val now: LocalDateTime) {
         return false
     }
 
-    private fun r(p: String) = Regex(b + p + e, ic)
+    private fun r(p: String) = rx(b + p + e)
 
     private fun weekday(s: String): DayOfWeek? = when (s.lowercase().trimEnd('.').take(2)) {
         "mo" -> DayOfWeek.MONDAY; "di" -> DayOfWeek.TUESDAY; "mi" -> DayOfWeek.WEDNESDAY
@@ -137,7 +137,7 @@ class QuickParser(private val now: LocalDateTime) {
 
         // jeden Montag (und Mittwoch), jeden zweiten Freitag
         if (take(r("jede[nr]?\\s+(?:(zweiten|2\\.|dritten|3\\.|vierten|4\\.)\\s+)?$dayNames((?:\\s*(?:,|und|&)\\s*$dayNames)*)")) { g ->
-                val days = Regex(dayNames, ic).findAll(g[2] + " " + g[3]).mapNotNull { weekday(it.value) }.distinct().sorted().toList()
+                val days = rx(dayNames).findAll(g[2] + " " + g[3]).mapNotNull { weekday(it.value) }.distinct().sorted().toList()
                 val n = when (g[1].lowercase().take(1)) { "z", "2" -> 2; "d", "3" -> 3; "v", "4" -> 4; else -> 1 }
                 nextOf(days)
                 rule("FREQ=WEEKLY" + (if (n > 1) ";INTERVAL=$n" else "") + ";BYDAY=" + days.joinToString(",") { byday(it) })
@@ -162,35 +162,36 @@ class QuickParser(private val now: LocalDateTime) {
         return if (hour in 0..24 && min in 0..59 && (hour < 24 || min == 0)) LocalTime.of(hour % 24, min) else null
     }
 
+    // Der Doppelpunkt in [.\\:] muss maskiert sein: Android liest "[:" sonst als Beginn einer POSIX-Klasse.
     private fun findTime() {
-        val hm = "(\\d{1,2})(?:[:.](\\d{2}))?"
+        val hm = "(\\d{1,2})(?:[.\\:](\\d{2}))?"
         fun range(g: List<String>): Boolean {
             val s = time(g[1], g[2]) ?: return false
             val t = time(g[3], g[4]) ?: return false
             start = s; end = t
             return true
         }
-        val noDate = "(?![.:]?\\d)(?!\\.)"
+        val noDate = "(?![.\\:]?\\d)(?!\\.)"
         val found =
-            take(Regex("$b(?:von\\s+)?$hm\\s*(?:uhr)?\\s*(?:-|–|bis)\\s*$hm\\s*(?:uhr|h)$e", ic), ::range) ||
-            take(Regex("$b(?:von\\s+)?(\\d{1,2}):(\\d{2})\\s*(?:uhr)?\\s*(?:-|–|bis)\\s*(\\d{1,2})(?::(\\d{2}))?$noDate$e", ic), ::range) ||
-            take(Regex("${b}von\\s+(\\d{1,2})(?::(\\d{2}))?\\s*(?:uhr\\s*)?bis\\s+(\\d{1,2})(?::(\\d{2}))?$noDate$e", ic), ::range) ||
-            take(Regex("$b(?:um\\s+|ab\\s+)?(\\d{1,2})\\s*uhr\\s*(\\d{2})$noDate$e", ic)) { g -> time(g[1], g[2])?.also { start = it } != null } ||
-            take(Regex("$b(?:um\\s+|ab\\s+)?$hm\\s*uhr$e", ic)) { g -> time(g[1], g[2])?.also { start = it } != null } ||
-            take(Regex("$b(?:um\\s+|ab\\s+)?(\\d{1,2}):(\\d{2})$e", ic)) { g -> time(g[1], g[2])?.also { start = it } != null } ||
-            take(Regex("$b(?:um\\s+)?halb\\s+(\\d{1,2})(?:\\s*uhr)?$e", ic)) { g ->
+            take(rx("$b(?:von\\s+)?$hm\\s*(?:uhr)?\\s*(?:-|–|bis)\\s*$hm\\s*(?:uhr|h)$e"), ::range) ||
+            take(rx("$b(?:von\\s+)?(\\d{1,2}):(\\d{2})\\s*(?:uhr)?\\s*(?:-|–|bis)\\s*(\\d{1,2})(?::(\\d{2}))?$noDate$e"), ::range) ||
+            take(rx("${b}von\\s+(\\d{1,2})(?::(\\d{2}))?\\s*(?:uhr\\s*)?bis\\s+(\\d{1,2})(?::(\\d{2}))?$noDate$e"), ::range) ||
+            take(rx("$b(?:um\\s+|ab\\s+)?(\\d{1,2})\\s*uhr\\s*(\\d{2})$noDate$e")) { g -> time(g[1], g[2])?.also { start = it } != null } ||
+            take(rx("$b(?:um\\s+|ab\\s+)?$hm\\s*uhr$e")) { g -> time(g[1], g[2])?.also { start = it } != null } ||
+            take(rx("$b(?:um\\s+|ab\\s+)?(\\d{1,2}):(\\d{2})$e")) { g -> time(g[1], g[2])?.also { start = it } != null } ||
+            take(rx("$b(?:um\\s+)?halb\\s+(\\d{1,2})(?:\\s*uhr)?$e")) { g ->
                 val h = g[1].toInt()
                 if (h in 1..24) { start = LocalTime.of(h - 1, 30); true } else false
             } ||
-            take(Regex("$b(?:um\\s+)?(viertel|fünf|zehn|zwanzig)\\s+(vor|nach)\\s+(\\d{1,2})(?:\\s*uhr)?$e", ic)) { g ->
+            take(rx("$b(?:um\\s+)?(viertel|fünf|zehn|zwanzig)\\s+(vor|nach)\\s+(\\d{1,2})(?:\\s*uhr)?$e")) { g ->
                 val h = time(g[3], "") ?: return@take false
                 val min = when (g[1].lowercase()) { "viertel" -> 15L; "fünf" -> 5L; "zehn" -> 10L; else -> 20L }
                 start = if (g[2].equals("vor", true)) h.minusMinutes(min) else h.plusMinutes(min)
                 true
             } ||
-            take(Regex("${b}um\\s+$hm(?![.:]?\\d)(?!\\.\\s*(?:\\d|\\p{L}))$e", ic)) { g -> time(g[1], g[2])?.also { start = it } != null }
+            take(rx("${b}um\\s+$hm(?![.\\:]?\\d)(?!\\.\\s*(?:\\d|\\p{L}))$e")) { g -> time(g[1], g[2])?.also { start = it } != null }
         if (found && end == null) {
-            take(Regex("$b(?:für\\s+)?(\\d{1,3})(?:[,.](\\d))?\\s*(stunden?|std\\.?|h|minuten|min\\.?)$e", ic)) { g ->
+            take(rx("$b(?:für\\s+)?(\\d{1,3})(?:[,.](\\d))?\\s*(stunden?|std\\.?|h|minuten|min\\.?)$e")) { g ->
                 val value = "${g[1]}.${g[2].ifEmpty { "0" }}".toDouble()
                 val minutes = (if (g[3].lowercase().startsWith("m")) value else value * 60).toLong()
                 if (minutes <= 0) false else { duration = Duration.ofMinutes(minutes); true }
@@ -221,22 +222,22 @@ class QuickParser(private val now: LocalDateTime) {
         val wd = "(?:(?:$dayNames|mo|di|mi|do|fr|sa|so)\\.?,?\\s+(?:den\\s+|dem\\s+)?)?"
         val year = "(\\d{4}|\\d{2}(?!\\s*uhr))?"
         // Bereiche
-        if (take(Regex("$b$pre(\\d{1,2})\\.(\\d{1,2})\\.$year$to(\\d{1,2})\\.(\\d{1,2})\\.$year$e", ic)) { g ->
+        if (take(rx("$b$pre(\\d{1,2})\\.(\\d{1,2})\\.$year$to(\\d{1,2})\\.(\\d{1,2})\\.$year$e")) { g ->
                 setRange(month(g[2], g[3].ifEmpty { g[6] }, g[1]), month(g[5], g[6].ifEmpty { g[3] }, g[4]))
             }) return
-        if (take(Regex("$b$pre(\\d{1,2})\\.?$to(\\d{1,2})\\.(\\d{1,2})\\.$year$e", ic)) { g ->
+        if (take(rx("$b$pre(\\d{1,2})\\.?$to(\\d{1,2})\\.(\\d{1,2})\\.$year$e")) { g ->
                 setRange(month(g[3], g[4], g[1]), month(g[3], g[4], g[2]))
             }) return
-        if (take(Regex("$b$pre(\\d{1,2})\\.\\s*$months\\s*(\\d{4})?$to(\\d{1,2})\\.\\s*$months\\s*(\\d{4})?$e", ic)) { g ->
+        if (take(rx("$b$pre(\\d{1,2})\\.\\s*$months\\s*(\\d{4})?$to(\\d{1,2})\\.\\s*$months\\s*(\\d{4})?$e")) { g ->
                 setRange(makeDate(g[1], month(g[2])!!, g[3].ifEmpty { g[6] }), makeDate(g[4], month(g[5])!!, g[6].ifEmpty { g[3] }))
             }) return
-        if (take(Regex("$b$pre(\\d{1,2})\\.?$to(\\d{1,2})\\.\\s*$months\\s*(\\d{4})?$e", ic)) { g ->
+        if (take(rx("$b$pre(\\d{1,2})\\.?$to(\\d{1,2})\\.\\s*$months\\s*(\\d{4})?$e")) { g ->
                 setRange(makeDate(g[1], month(g[3])!!, g[4]), makeDate(g[2], month(g[3])!!, g[4]))
             }) return
         // Einzelne Daten
         fun set(d: LocalDate?): Boolean { if (d == null) return false; date = d; return true }
-        if (take(Regex("$b(?:am\\s+|ab\\s+)?$wd(\\d{1,2})\\.(\\d{1,2})\\.?$year$e", ic)) { g -> set(month(g[3], g[4], g[2])) }) return
-        if (take(Regex("$b(?:am\\s+|ab\\s+)?$wd(\\d{1,2})\\.\\s*$months\\s*(\\d{4})?$e", ic)) { g -> set(makeDate(g[2], month(g[3])!!, g[4])) }) return
+        if (take(rx("$b(?:am\\s+|ab\\s+)?$wd(\\d{1,2})\\.(\\d{1,2})\\.?$year$e")) { g -> set(month(g[3], g[4], g[2])) }) return
+        if (take(rx("$b(?:am\\s+|ab\\s+)?$wd(\\d{1,2})\\.\\s*$months\\s*(\\d{4})?$e")) { g -> set(makeDate(g[2], month(g[3])!!, g[4])) }) return
         if (take(Regex("$b(\\d{4})-(\\d{2})-(\\d{2})$e")) { g -> set(month(g[2], g[1], g[3])) }) return
         if (take(r("in\\s+(\\p{L}+|\\d{1,3})\\s+(tag|tagen|woche|wochen|monat|monaten|jahr|jahren)")) { g ->
                 val n = number(g[1]) ?: return@take false
@@ -249,16 +250,16 @@ class QuickParser(private val now: LocalDateTime) {
         // "am Freitag morgen": hier ist der Morgen gemeint, nicht der nächste Tag
         val part = "(?=\\s*(?:morgen|früh|vormittag|mittag|nachmittag|abend|nacht)?s?$e)"
         val monday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
-        if (take(Regex("${b}nächste\\s+woche\\s+$dayNames$part", ic)) { g -> set(monday.plusDays(weekday(g[1])!!.value - 1L)) }) return
-        if (take(Regex("$b$dayNames\\s+nächste\\s+woche$e", ic)) { g -> set(monday.plusDays(weekday(g[1])!!.value - 1L)) }) return
+        if (take(rx("${b}nächste\\s+woche\\s+$dayNames$part")) { g -> set(monday.plusDays(weekday(g[1])!!.value - 1L)) }) return
+        if (take(rx("$b$dayNames\\s+nächste\\s+woche$e")) { g -> set(monday.plusDays(weekday(g[1])!!.value - 1L)) }) return
         if (hadSeries) return
-        if (take(Regex("$b(?:am\\s+|ab\\s+)?(?:(?:nächste[nr]?|kommende[nr]?|diese[nr]?)\\s+)?$dayNames$part", ic)) { g ->
+        if (take(rx("$b(?:am\\s+|ab\\s+)?(?:(?:nächste[nr]?|kommende[nr]?|diese[nr]?)\\s+)?$dayNames$part")) { g ->
                 set(today.with(TemporalAdjusters.next(weekday(g[1])!!)))
             }) return
         // Kürzel nur groß geschrieben – sonst wären "so" und "do" ständig ein Wochentag.
         if (take(Regex("$b(?:[Aa]m\\s+)?(Mo|Di|Mi|Do|Fr|Sa|So)\\.?$e")) { g -> set(today.with(TemporalAdjusters.next(weekday(g[1])!!))) }) return
         if (take(r("nächste\\s+woche")) { set(today.plusWeeks(1)) }) return
-        take(Regex("(?<!am )(?<!guten )${b}morgen$e", ic)) { set(today.plusDays(1)) }
+        take(rx("(?<!am )(?<!guten )${b}morgen$e")) { set(today.plusDays(1)) }
     }
 
     private fun month(m: String, y: String, d: String): LocalDate? = m.toInt().takeIf { it in 1..12 }?.let { makeDate(d, it, y) }
@@ -269,6 +270,12 @@ class QuickParser(private val now: LocalDateTime) {
         if (take(r("${parts}s"), ::use)) return
         if (take(r("(?:am\\s+)$parts"), ::use)) return
         // Ein bloßes "Abend" im Titel ("Abend mit Anna") zählt nur direkt nach einer Tagesangabe.
-        if (date != null) take(Regex("(?<=\\s\\s)\\s*$parts$e", ic), ::use)
+        if (date != null) take(rx("(?<=\\s\\s)\\s*$parts$e"), ::use)
+    }
+
+    private companion object {
+        /** Bei jedem Tastendruck wird neu gelesen – die Muster dafür nur einmal übersetzen. */
+        val patterns = ConcurrentHashMap<String, Regex>()
+        fun rx(pattern: String) = patterns.getOrPut(pattern) { Regex(pattern, RegexOption.IGNORE_CASE) }
     }
 }

@@ -158,7 +158,7 @@ fun MainScreen(app: App, s: Snapshot, incoming: Intent?, startTab: Tab = Tab.MON
             val d = draft!!
             key(d) { EditorScreen(s, store.settings, d, { draft = null }) { c, e, scope -> save(d, c, e, scope) } }
         }
-        calendars -> CalendarsScreen(s, link, { calendars = false; link = null }) { pickFile.launch(arrayOf("text/calendar", "application/ics", "application/octet-stream")) }
+        calendars -> CalendarsScreen(s, link, { link = null }, { calendars = false }) { pickFile.launch(arrayOf("text/calendar", "application/ics", "application/octet-stream")) }
         else -> {
             BackHandler(query != null) { query = null }
             Scaffold(

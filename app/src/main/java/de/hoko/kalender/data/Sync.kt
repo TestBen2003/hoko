@@ -33,6 +33,9 @@ import javax.net.ssl.SSLException
 
 class Download(val text: String?, val name: String?, val events: List<Event>?, val etag: String, val lastModified: String)
 
+/** Fehler mit einer Meldung, die so angezeigt werden kann. */
+class SyncException(message: String) : IOException(message)
+
 object Sync {
     private const val MAX_BYTES = 30 * 1024 * 1024
     private val running = Mutex()
@@ -72,7 +75,7 @@ object Sync {
                 when (val code = c.responseCode) {
                     304 -> return@withContext Download(null, null, null, etag, lastModified)
                     301, 302, 303, 307, 308 -> {
-                        val next = c.getHeaderField("Location") ?: throw IOException("Weiterleitung ohne Ziel")
+                        val next = c.getHeaderField("Location") ?: throw SyncException("Weiterleitung ohne Ziel")
                         target = URL(target, next.replace(Regex("^webcals?://"), "https://"))
                     }
                     200 -> {
@@ -80,15 +83,15 @@ object Sync {
                         val file = IcsParser.parse(text)
                         return@withContext Download(text, file.name, file.events, c.getHeaderField("ETag").orEmpty(), c.getHeaderField("Last-Modified").orEmpty())
                     }
-                    401, 403 -> throw IOException("Zugriff verweigert – ist der Link öffentlich?")
-                    404, 410 -> throw IOException("Unter diesem Link gibt es nichts (mehr)")
-                    else -> throw IOException("Server meldet Fehler $code")
+                    401, 403 -> throw SyncException("Zugriff verweigert – ist der Link öffentlich?")
+                    404, 410 -> throw SyncException("Unter diesem Link gibt es nichts (mehr)")
+                    else -> throw SyncException("Server meldet Fehler $code")
                 }
             } finally {
                 c.disconnect()
             }
         }
-        throw IOException("Zu viele Weiterleitungen")
+        throw SyncException("Zu viele Weiterleitungen")
     }
 
     private fun readLimited(input: InputStream): ByteArray {
@@ -98,17 +101,18 @@ object Sync {
             val n = input.read(buffer)
             if (n < 0) return out.toByteArray()
             out.write(buffer, 0, n)
-            if (out.size() > MAX_BYTES) throw IOException("Kalender ist zu groß")
+            if (out.size() > MAX_BYTES) throw SyncException("Kalender ist zu groß")
         }
     }
 
     fun message(e: Throwable): String = when (e) {
-        is NotACalendarException -> e.message!!
+        is NotACalendarException, is SyncException -> e.message!!
         is UnknownHostException -> "Keine Verbindung oder Adresse falsch"
         is SocketTimeoutException -> "Server antwortet nicht"
         is SSLException -> "Sichere Verbindung fehlgeschlagen"
-        is java.net.MalformedURLException, is IllegalArgumentException, is ClassCastException -> "Das ist kein gültiger Link"
-        else -> e.message ?: "Unbekannter Fehler"
+        is IOException -> if (e is java.net.MalformedURLException) "Das ist kein gültiger Link" else "Server nicht erreichbar"
+        is IllegalArgumentException, is ClassCastException -> "Das ist kein gültiger Link"
+        else -> "Unbekannter Fehler: ${e.message}"
     }
 
     /** Neues Abo anlegen. Wirft, wenn unter dem Link kein Kalender liegt. */

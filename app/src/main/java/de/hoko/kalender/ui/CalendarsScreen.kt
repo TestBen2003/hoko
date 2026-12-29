@@ -47,11 +47,13 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CalendarsScreen(s: Snapshot, link: String?, onClose: () -> Unit, onImport: () -> Unit) {
+fun CalendarsScreen(s: Snapshot, link: String?, onLinkTaken: () -> Unit, onClose: () -> Unit, onImport: () -> Unit) {
     val context = LocalContext.current
     val app = context.app
     val settings = app.store.settings
-    var subscribe by remember { mutableStateOf(link) }
+    var subscribe by remember { mutableStateOf<String?>(null) }
+    // Auch ein Link, der bei schon offenen Einstellungen geteilt wird, soll ankommen.
+    LaunchedEffect(link) { if (link != null) { subscribe = link; onLinkTaken() } }
     var editing by remember { mutableStateOf<CalendarInfo?>(null) }
     var dialog by remember { mutableStateOf("") }
     var syncing by remember { mutableStateOf(false) }
@@ -120,7 +122,7 @@ fun CalendarsScreen(s: Snapshot, link: String?, onClose: () -> Unit, onImport: (
         "reminder" -> ChoiceDialog("Standard-Erinnerung", listOf(null) + timedReminders, reminder, { reminderText(it, false) }, { dialog = "" }) { reminder = it; settings.defaultReminder = it }
         "reminderAllDay" -> ChoiceDialog("Standard-Erinnerung", listOf(null) + allDayReminders, reminderAllDay, { reminderText(it, true) }, { dialog = "" }) { reminderAllDay = it; settings.defaultReminderAllDay = it }
     }
-    subscribe?.let { SubscribeDialog(it, Colors.next(s.calendars.map { c -> c.color })) { subscribe = null } }
+    subscribe?.let { key(it) { SubscribeDialog(it, Colors.next(s.calendars.map { c -> c.color })) { subscribe = null } } }
     editing?.let { CalendarDialog(it, s) { editing = null } }
 }
 

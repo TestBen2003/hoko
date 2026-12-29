@@ -17,6 +17,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
         if (keystorePath != null) create("hoko") {
@@ -38,6 +39,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // Die Tests des Kerns laufen am PC und auf echtem Android – Regex verhält sich dort anders.
+    sourceSets["androidTest"].kotlin.srcDir("src/test/java/de/hoko/kalender/core")
     buildFeatures { compose = true }
     testOptions.unitTests {
         isIncludeAndroidResources = true
@@ -62,5 +65,7 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation(platform("androidx.compose:compose-bom:2026.01.01"))
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

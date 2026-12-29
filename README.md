@@ -24,6 +24,7 @@ Ohne Konto, ohne Werbung; alle Termine liegen auf dem Handy.
 
 ```
 ./gradlew testDebugUnitTest     # Tests; Bilder der Oberfläche landen in app/build/screenshots
+./gradlew connectedDebugAndroidTest # Kern-Tests auf angeschlossenem Handy oder Emulator
 HOKO_KEYSTORE=/pfad/hoko-schluessel.jks HOKO_KEYSTORE_PASSWORD=… ./gradlew assembleRelease
 ```
 
