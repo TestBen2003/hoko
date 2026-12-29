@@ -10,6 +10,14 @@ Ohne Konto, ohne Werbung; alle Termine liegen auf dem Handy.
 - **Feiertage** für alle Bundesländer, Österreich und die Schweiz (überregional), offline berechnet
 - Monat, Woche, Tag, Liste, Suche, Serientermine, Erinnerungen, mehrere Kalender mit Farben
 
+## Hoko Musik (`musik/`)
+
+Eigene kleine App: Spotify-Widget in einer Zeile (5×1, größer ziehbar) mit Cover, Wiedergabegerät,
+Fortschritt, Zufall, Zurück, Play/Pause, Vor und Wiederholen. Die Farbe kommt aus dem Cover oder ist
+fest (Blaugrau, Grau, Schwarz). Ohne Spotify-Anmeldung und ohne Internetrecht: Die Steuerung läuft
+über die Mediensitzung von Android, wofür der Benachrichtigungszugriff nötig ist. In den
+Fortschrittsbalken kann man tippen, aber nicht ziehen – das erlauben Android-Widgets nicht.
+
 ## Aufbau
 
 | Ordner (`app/src/main/java/de/hoko/kalender`) | Inhalt |
@@ -30,4 +38,4 @@ HOKO_KEYSTORE=/pfad/hoko-schluessel.jks HOKO_KEYSTORE_PASSWORD=… ./gradlew ass
 
 Der Signaturschlüssel gehört **nicht** ins Repo. Ein Update lässt sich nur dann über die
 installierte App installieren, wenn es mit demselben Schlüssel signiert ist. Vor jedem Update
-`versionCode` in `app/build.gradle.kts` erhöhen.
+`versionCode` in `app/build.gradle.kts` bzw. `musik/build.gradle.kts` erhöhen.

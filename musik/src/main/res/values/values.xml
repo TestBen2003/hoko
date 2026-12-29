@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Hoko Musik</string>
+    <string name="widget_name">Spotify-Steuerung</string>
+    <string name="widget_info">Lied, Fortschritt, Zufall, Vor, Zurück und Wiederholen</string>
+    <color name="green">#1ED760</color>
+    <color name="soft">#B3B3B3</color>
+    <style name="Theme.Musik" parent="android:Theme.DeviceDefault.DayNight"/>
+    <style name="Theme.Musik.Invisible" parent="android:Theme.Translucent.NoTitleBar"/>
+</resources>

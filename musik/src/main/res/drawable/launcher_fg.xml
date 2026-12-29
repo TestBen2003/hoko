@@ -1,0 +1,1 @@
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="30%"><layer-list><item android:drawable="@drawable/circle_green"/><item android:gravity="center" android:width="26dp" android:height="26dp" android:drawable="@drawable/ic_play"/></layer-list></inset>
