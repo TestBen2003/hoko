@@ -12,7 +12,7 @@ Ohne Konto, ohne Werbung; alle Termine liegen auf dem Handy.
 
 ## Hoko Musik (`musik/`)
 
-Eigene kleine App: Spotify-Widget in einer Zeile (5×1, größer ziehbar) mit Cover, Wiedergabegerät,
+Eigene kleine App: Spotify-Widget in einer Zeile (4×1, größer ziehbar) mit Cover, Wiedergabegerät,
 Fortschritt, Zufall, Zurück, Play/Pause, Vor und Wiederholen. Die Farbe kommt aus dem Cover oder ist
 fest (Blaugrau, Grau, Schwarz). Ohne Spotify-Anmeldung und ohne Internetrecht: Die Steuerung läuft
 über die Mediensitzung von Android, wofür der Benachrichtigungszugriff nötig ist. In den

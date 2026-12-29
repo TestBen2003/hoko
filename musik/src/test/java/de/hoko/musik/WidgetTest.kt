@@ -70,6 +70,17 @@ class WidgetTest {
         render(track.copy(art = cover(0xFFE0C040.toInt(), 0xFF202020.toInt())), true, 347, 111, "cover_gelb")
     }
 
+    /** Launcher rechnen dp in Felder um: (dp + 30) / 70, aufgerundet. Das Widget muss in eine Zeile passen. */
+    @Test fun passtInEineZeile() {
+        val ns = "http://schemas.android.com/apk/res/android"
+        val x = app.resources.getXml(R.xml.widget)
+        while (x.eventType != org.xmlpull.v1.XmlPullParser.START_TAG) x.next()
+        fun cells(name: String) = Math.ceil((x.getAttributeValue(ns, name).removeSuffix("dip").removeSuffix("dp").toDouble() + 30) / 70).toInt()
+        assertEquals(1, cells("minHeight")); assertEquals(1, cells("minResizeHeight"))
+        assertEquals(4, cells("minWidth")); assertEquals(3, cells("minResizeWidth"))
+        render(track, true, 275, 111, "zeile_vier_felder")
+    }
+
     @Test fun zeiten() {
         assertEquals("0:00", timeText(-5)); assertEquals("0:09", timeText(9_999)); assertEquals("1:02:03", timeText(3_723_000))
         assertEquals(0L, MusicWidget.seekTarget(0, 160_000)); assertEquals(85_000L, MusicWidget.seekTarget(8, 160_000))
