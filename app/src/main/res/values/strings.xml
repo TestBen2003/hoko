@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Hoko Kalender</string>
+    <string name="widget_calendar">Kalender mit Terminen</string>
+    <string name="widget_calendar_info">Monat, nächste Termine und schnelles Eintragen</string>
+    <string name="widget_agenda">Nächste Termine</string>
+    <string name="widget_agenda_info">Liste der kommenden Termine</string>
+</resources>
